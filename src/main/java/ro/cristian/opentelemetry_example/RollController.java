@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.api.common.AttributeKey;
@@ -41,6 +40,7 @@ public class RollController {
    */
   private final static String OTEL_EXPORTER_OTLP_ENDPOINT = "http://otel-collector:4317";
   private final static String INSTRUMENTATION_NAME = RollController.class.getName();
+  private static final OpenTelemetry OPEN_TELEMETRY = initOpenTelemetry();
   
   private final Meter meter;
   private final LongCounter requestCounter;
@@ -50,8 +50,7 @@ public class RollController {
 
   
   public RollController() {
-    // OpenTelemetry openTelemetry = initOpenTelemetry();
-    OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
+    OpenTelemetry openTelemetry = OPEN_TELEMETRY;
 
     this.meter = openTelemetry.getMeter(INSTRUMENTATION_NAME);
     this.requestCounter = meter.counterBuilder("dice_roll_requests")
@@ -119,7 +118,7 @@ public class RollController {
         .setMeterProvider(metricProvider)
         .setTracerProvider(tracerProvider)
         .setLoggerProvider(loggerProvider)
-        .build();
+        .buildAndRegisterGlobal();
 
 
     // Shutdown hook to ensure metrics are flushed before application exit

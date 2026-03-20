@@ -12,21 +12,23 @@ processors:
 exporters:
   debug:
     verbosity: detailed
-  otlp:
-    endpoint: "http://jagger:4317"
+  otlp/tempo:
+    endpoint: tempo:4317
     tls:
       insecure: true
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
   prometheus:
     endpoint: "0.0.0.0:8889"
   file:
-    path: ./logs/otel-logs.txt
+    path: /logs/otel-logs.txt
 
 service:
   pipelines:
     traces:
       receivers: [otlp]
       processors: [batch]
-      exporters: [debug,otlp]
+      exporters: [debug,otlp/tempo]
     
     metrics:
       receivers: [otlp]
@@ -36,4 +38,4 @@ service:
     logs:
       receivers: [otlp]
       processors: [batch]
-      exporters: [debug,file]
+      exporters: [debug,file,otlphttp/loki]

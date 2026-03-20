@@ -8,12 +8,18 @@ services:
       # OpenTelemetry Java Agent configuration
       - JAVA_TOOL_OPTIONS=-javaagent:/app/opentelemetry-javaagent.jar
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 # OTLP HTTP endpoint of the Collector, default for agent
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - OTEL_TRACES_EXPORTER=otlp
+      - OTEL_METRICS_EXPORTER=otlp
+      - OTEL_LOGS_EXPORTER=otlp
       - OTEL_SERVICE_NAME=otel-java-app
     networks:
      - otel-network
 
   otel-collector:
-    image: otel/opentelemetry-collector
+    image: otel/opentelemetry-collector-contrib
+    command:
+      - "--config=/etc/otelcol/config.yaml"
     volumes:
       - ./otel-collector-config.yaml:/etc/otelcol/config.yaml
       - ./logs:/logs
@@ -28,17 +34,23 @@ services:
     networks:
      - otel-network
 
-  jagger:
-    image: cr.jaegertracing.io/jaegertracing/jaeger:2.13.0
+  tempo:
+    image: grafana/tempo:2.3.1
+    command:
+      - "-config.file=/etc/tempo.yaml"
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml
     ports:
-      - "6831:6831/udp"
-      - "6832:6832/udp"
-      - "5778:5778"
-      - "16686:16686"
-      - "14250:14250"
-      - "14268:14268"
-      - "14269:14269"
-      - "9411:9411"
+      - "3200:3200"
+    networks:
+      - otel-network
+
+  loki:
+    image: grafana/loki:latest
+    command:
+      - "-config.file=/etc/loki/local-config.yaml"
+    ports:
+      - "3100:3100"
     networks:
       - otel-network
 
@@ -48,6 +60,22 @@ services:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml
     ports:
       - "9090:9090"
+    networks:
+      - otel-network
+
+  grafana:
+    image: grafana/grafana-oss:latest
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - tempo
+      - loki
     networks:
       - otel-network
 
